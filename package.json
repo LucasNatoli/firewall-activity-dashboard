@@ -1,0 +1,16 @@
+{
+  "name": "firewall-activity-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Herramientas de analisis de actividad del firewall (UFW/fail2ban) y logs de nginx con dashboard HTML readonly.",
+  "scripts": {
+    "ingest": "node --disable-warning=ExperimentalWarning src/cli.ts ingest",
+    "build": "node --disable-warning=ExperimentalWarning src/cli.ts build",
+    "report": "node --disable-warning=ExperimentalWarning src/cli.ts report",
+    "geo": "node --disable-warning=ExperimentalWarning src/cli.ts geo",
+    "serve": "node --disable-warning=ExperimentalWarning src/cli.ts serve",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts",
+    "refresh": "bash tools/refresh.sh"
+  }
+}

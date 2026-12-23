@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sentinel · Actividad Firewall &amp; Nginx</title>
+  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">◈</div>
+        <div>
+          <strong>Sentinel</strong>
+          <small>Firewall &amp; Web Activity</small>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Secciones del dashboard">
+        <a href="#resumen">Resumen</a>
+        <a href="#mapa">Mapa de ataques</a>
+        <a href="#nginx">Nginx</a>
+        <a href="#ufw">Firewall UFW</a>
+        <a href="#fail2ban">Fail2ban</a>
+        <a href="#ips">Correlación IPs</a>
+      </nav>
+
+      <div class="side-meta" id="sidebar-meta"></div>
+      <div class="readonly-badge">Solo lectura · datos locales</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="eyebrow">Observabilidad local</span>
+          <h1>Actividad del servidor</h1>
+          <p id="meta-range">Cargando datos…</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="search-wrap">
+            <label class="sr-only" for="ip-search">Buscar IP</label>
+            <input id="ip-search" type="search" list="ip-list" placeholder="Buscar IP…" autocomplete="off" spellcheck="false">
+            <datalist id="ip-list"></datalist>
+            <div id="ip-suggestions" class="suggestions" hidden></div>
+          </div>
+        </div>
+      </header>
+
+      <div id="error-banner" class="card error-banner" hidden></div>
+
+      <section class="card filters" aria-label="Filtros">
+        <div class="filter-group">
+          <label for="date-from">Desde</label>
+          <input id="date-from" type="date">
+        </div>
+        <div class="filter-group">
+          <label for="date-to">Hasta</label>
+          <input id="date-to" type="date">
+        </div>
+        <div class="filter-group filter-source">
+          <span class="filter-label">Fuente</span>
+          <div class="segmented" id="source-filter" role="group" aria-label="Filtrar por fuente">
+            <button type="button" data-source="all" class="active">Todas</button>
+            <button type="button" data-source="nginx">Nginx</button>
+            <button type="button" data-source="ufw">UFW</button>
+            <button type="button" data-source="fail2ban">Fail2ban</button>
+          </div>
+        </div>
+        <button type="button" id="reset-filters" class="btn ghost">Restablecer</button>
+        <p id="filter-note" class="filter-note">Los indicadores, el timeline y el mapa de calor respetan el rango de fechas. Los rankings muestran el periodo completo.</p>
+      </section>
+
+      <section id="ip-profile" class="card ip-profile" hidden aria-live="polite">
+        <div id="ip-profile-content"></div>
+      </section>
+
+      <section id="resumen" class="section">
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="grid two">
+          <article class="card chart-card">
+            <header class="card-head">
+              <div>
+                <h2>Actividad diaria</h2>
+                <p class="card-sub">Serie temporal del rango seleccionado</p>
+              </div>
+              <label class="sr-only" for="timeline-metric">Métrica del timeline</label>
+              <select id="timeline-metric"></select>
+            </header>
+            <div id="timeline-chart" class="chart-host"></div>
+          </article>
+          <article class="card heatmap-card">
+            <header class="card-head">
+              <div>
+                <h2>Mapa de calor</h2>
+                <p class="card-sub">Día (local) × hora (0–23)</p>
+              </div>
+              <label class="sr-only" for="heatmap-metric">Métrica del mapa de calor</label>
+              <select id="heatmap-metric"></select>
+            </header>
+            <div id="heatmap" class="heatmap-host"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="mapa" class="section" data-group="all">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Geolocalización</span>
+            <h2>Mapa de ataques</h2>
+            <p class="section-sub">Ciudades de origen de las IPs con ataques Nginx o bans de fail2ban, excluyendo Cloudflare edge, bots e IPs no públicas.</p>
+          </div>
+        </div>
+        <div class="map-layout">
+          <article class="card map-card">
+            <div class="map-toolbar">
+              <div id="geo-coverage" class="map-coverage">Cargando datos geográficos…</div>
+              <div class="map-legend" aria-hidden="true">
+                <span><i class="legend-dot dot-amber"></i>Con ataques</span>
+                <span><i class="legend-dot dot-red"></i>Con bans</span>
+                <span>Tamaño = actividad</span>
+              </div>
+            </div>
+            <div class="map-frame">
+              <div id="attack-map" class="map-host" role="application" aria-label="Mapa de ciudades de origen de ataques"></div>
+              <div id="map-overlay" class="map-overlay" hidden></div>
+            </div>
+            <p class="map-hint">Clic en una ciudad para ver sus IPs principales; clic en una IP para abrir su perfil. Mapa base local: MapLibre GL JS + Natural Earth. Geolocalización: ipgeolocation.io.</p>
+          </article>
+          <article class="card geo-side">
+            <h3>Ciudades principales</h3>
+            <p class="card-sub" id="geo-side-note"></p>
+            <div id="geo-city-list" class="geo-city-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="nginx" class="section" data-group="nginx">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Servidor web</span>
+            <h2>Nginx</h2>
+            <p class="section-sub">Tráfico HTTP, sondeos, ataques clasificados y errores de upstream.</p>
+          </div>
+        </div>
+        <div class="grid three">
+          <article class="card">
+            <h3>Estados HTTP</h3>
+            <div id="nginx-status-donut" class="donut-host"></div>
+            <div id="nginx-status-list" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Categorías detectadas</h3>
+            <div id="nginx-categories" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Métodos HTTP</h3>
+            <div id="nginx-methods" class="bar-list"></div>
+          </article>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Top rutas solicitadas</h3>
+            <div class="table-wrap"><table id="nginx-paths"></table></div>
+          </article>
+          <article class="card">
+            <h3>Top rutas de ataque</h3>
+            <div class="table-wrap"><table id="nginx-attack-paths"></table></div>
+          </article>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Top IPs en nginx</h3>
+            <div class="table-wrap"><table id="nginx-top-ips"></table></div>
+          </article>
+          <article class="card">
+            <h3>User agents frecuentes</h3>
+            <div class="table-wrap"><table id="nginx-agents"></table></div>
+          </article>
+        </div>
+        <article class="card">
+          <h3>Ataques y sondeos recientes</h3>
+          <p class="card-sub" id="nginx-cf-note"></p>
+          <div class="table-wrap tall"><table id="nginx-attacks"></table></div>
+        </article>
+        <div class="grid two">
+          <article class="card">
+            <h3>Errores de Nginx</h3>
+            <p class="card-sub" id="nginx-error-summary"></p>
+            <h4>Por tipo</h4>
+            <div id="nginx-error-types" class="bar-list"></div>
+            <h4>Servidores afectados</h4>
+            <div id="nginx-error-servers" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Errores recientes</h3>
+            <div class="table-wrap tall"><table id="nginx-errors"></table></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="ufw" class="section" data-group="ufw">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Firewall perimetral</span>
+            <h2>UFW</h2>
+            <p class="section-sub">Paquetes bloqueados en el host, puertos objetivo y orígenes más activos.</p>
+          </div>
+        </div>
+        <div class="grid three">
+          <article class="card">
+            <h3>Acciones</h3>
+            <div id="ufw-actions" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Protocolos</h3>
+            <div id="ufw-protocols" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Categorías de puerto</h3>
+            <div id="ufw-categories" class="bar-list"></div>
+          </article>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Top puertos destino</h3>
+            <div class="table-wrap"><table id="ufw-ports"></table></div>
+          </article>
+          <article class="card">
+            <h3>Top IPs origen</h3>
+            <div class="table-wrap"><table id="ufw-top-ips"></table></div>
+          </article>
+        </div>
+        <article class="card">
+          <h3>Bloqueos recientes</h3>
+          <div class="table-wrap tall"><table id="ufw-recent"></table></div>
+        </article>
+      </section>
+
+      <section id="fail2ban" class="section" data-group="fail2ban">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Protección activa</span>
+            <h2>Fail2ban</h2>
+            <p class="section-sub">Jails configurados, historial de bans/unbans y baneos activos.</p>
+          </div>
+        </div>
+        <p id="f2b-status-note" class="card-sub status-note"></p>
+        <div id="f2b-jails" class="jail-grid"></div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Eventos por tipo</h3>
+            <div id="f2b-events" class="bar-list"></div>
+          </article>
+          <article class="card">
+            <h3>Baneos activos por jail</h3>
+            <div id="f2b-banned-lists" class="banned-lists"></div>
+          </article>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Top IPs sancionadas</h3>
+            <div class="table-wrap"><table id="f2b-top-ips"></table></div>
+          </article>
+          <article class="card">
+            <h3>Eventos recientes</h3>
+            <div class="table-wrap tall"><table id="f2b-recent"></table></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="ips" class="section" data-group="all">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Correlación</span>
+            <h2>IPs a través de las fuentes</h2>
+            <p class="section-sub">Actividad combinada de nginx, UFW y fail2ban para cada dirección IP.</p>
+          </div>
+        </div>
+        <article class="card">
+          <header class="card-head">
+            <div>
+              <h3>Top IPs correlacionadas</h3>
+              <p class="card-sub" id="ip-directory-note"></p>
+            </div>
+            <label class="sr-only" for="ip-table-filter">Filtrar tabla de IPs</label>
+            <input id="ip-table-filter" type="search" placeholder="Filtrar IP o etiqueta…" autocomplete="off">
+          </header>
+          <div class="table-wrap tall"><table id="ip-table"></table></div>
+        </article>
+      </section>
+
+      <footer class="footer" id="footer-meta"></footer>
+    </main>
+  </div>
+
+  <noscript>
+    <div class="noscript">Este dashboard necesita JavaScript para renderizar los gráficos y tablas.</div>
+  </noscript>
+
+  <script src="vendor/maplibre/maplibre-gl.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

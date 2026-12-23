@@ -1,0 +1,8 @@
+2026-12-23 09:59:59,000 fail2ban.server [100]: INFO rollover performed on /var/log/fail2ban.log
+2026-12-23 10:00:00,001 fail2ban.filter [100]: INFO [sshd] Found 203.0.113.10 - 2026-12-23 10:00:00
+2026-12-23 10:00:01,001 fail2ban.actions [100]: NOTICE [sshd] Ban 203.0.113.10
+2026-12-23 10:00:02,001 fail2ban.actions [100]: NOTICE [nginx-rce-attempt] Ban 203.0.113.12
+2026-12-23 10:00:03,001 fail2ban.actions [100]: NOTICE [nginx-rce-attempt] Restore Ban 203.0.113.12
+2026-12-23 10:00:04,001 fail2ban.actions [100]: NOTICE [sshd] Unban 203.0.113.10
+2026-12-23 10:00:05,001 fail2ban.actions [100]: WARNING [nginx-exploit-scan] 198.51.100.7 already banned
+2026-12-23 10:00:06,001 fail2ban.filter [100]: INFO [nginx-exploit-scan] Ignore 104.22.1.2 by ip

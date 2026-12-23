@@ -1,0 +1,13 @@
+{
+  "collectedAt": "2026-12-23T12:00:00+01:00",
+  "fail2ban": {
+    "available": true,
+    "error": null,
+    "jails": {
+      "sshd": { "currentlyBanned": 1, "totalBanned": 1, "bannedIps": ["203.0.113.10"] },
+      "nginx-rce-attempt": { "currentlyBanned": 1, "totalBanned": 1, "bannedIps": ["203.0.113.12"] },
+      "nginx-exploit-scan": { "currentlyBanned": 0, "totalBanned": 0, "bannedIps": [] }
+    }
+  },
+  "ufw": { "available": true, "status": "active", "raw": "Status: active\n", "error": null }
+}

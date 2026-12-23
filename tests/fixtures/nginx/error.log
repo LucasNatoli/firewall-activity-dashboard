@@ -1,0 +1,2 @@
+2026/12/23 10:43:23 [error] 2384437#2384437: *34724 connect() failed (111: Connection refused) while connecting to upstream, client: 203.0.113.10, server: api.example.com, request: "GET /.env HTTP/1.1", upstream: "http://127.0.0.1:8787/.env", host: "api.example.com"
+2026/12/23 11:00:00 [error] 2384437#2384438: *1 open() "/var/www/missing" failed (2: No such file or directory), client: 203.0.113.11, server: example.com, request: "GET /missing HTTP/1.1", host: "example.com"
